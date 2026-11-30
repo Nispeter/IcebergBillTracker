@@ -168,6 +168,13 @@ export async function elegirCarpeta(): Promise<string | null> {
   const permiso = await SAF.requestDirectoryPermissionsAsync();
   if (!permiso.granted) return null;
 
+  // Si ya existe se usa esa: es la del otro teléfono, que la nube ya trajo.
+  // Crearla igual no falla sino que deja una `Iceberg (1)` al lado, y este
+  // teléfono quedaría sincronizando solo, en una carpeta donde nadie más escribe.
+  const hijos = await alIntentar('abrir la carpeta', () => SAF.readDirectoryAsync(permiso.directoryUri));
+  const existente = hijos.find((uri) => mismoNombre(nombreDeUri(uri), SUBCARPETA));
+  if (existente !== undefined) return existente;
+
   // Crear la subcarpeta es además la prueba de que se puede escribir.
   try {
     return await SAF.makeDirectoryAsync(permiso.directoryUri, SUBCARPETA);
@@ -310,13 +317,21 @@ function nombreDeUri(uri: string): string {
   return entera.slice(Math.max(entera.lastIndexOf('/'), entera.lastIndexOf(':')) + 1);
 }
 
+/**
+ * Sin distinguir mayúsculas: en el almacenamiento del teléfono `iceberg` e
+ * `Iceberg` son la misma carpeta, y crear una al lado de la otra deja `(1)`.
+ */
+function mismoNombre(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
 /** La subcarpeta de planillas, creándola si todavía no existe. */
 async function subcarpetaDePlanillas(carpeta: string): Promise<string> {
   const conocida = planillasEn.get(carpeta);
   if (conocida !== undefined) return conocida;
 
   const hijos = await alIntentar('abrir la carpeta', () => SAF.readDirectoryAsync(carpeta));
-  const existente = hijos.find((uri) => nombreDeUri(uri) === SUBCARPETA_DE_PLANILLAS);
+  const existente = hijos.find((uri) => mismoNombre(nombreDeUri(uri), SUBCARPETA_DE_PLANILLAS));
   const uri = existente ?? await alIntentar(
     'crear la carpeta de planillas',
     () => SAF.makeDirectoryAsync(carpeta, SUBCARPETA_DE_PLANILLAS),
