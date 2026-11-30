@@ -2,7 +2,7 @@
 
 import { crearMovimiento } from '@iceberg/db';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FormularioMovimiento, type ValoresDelFormulario } from '../components/FormularioMovimiento';
 import { PantallaModal } from '../components/PantallaModal';
 import { useAvisar } from '../datos/aviso';
@@ -14,8 +14,12 @@ export default function NuevoMovimiento() {
   const avisar = useAvisar();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  // Si la app está ocupada, los toques se acumulan y llegan todos juntos: sin
+  // esto, cada toque extra a Guardar era un movimiento repetido.
+  const guardado = useRef(false);
 
   function guardar(valores: ValoresDelFormulario) {
+    if (guardado.current) return;
     try {
       const { cuentaId, ...resto } = valores;
       if (cuentaId === null) {
@@ -23,6 +27,7 @@ export default function NuevoMovimiento() {
         return;
       }
       crearMovimiento(db, contexto, { cuentaId, ...resto });
+      guardado.current = true;
       avisar('Movimiento guardado');
       volver(router);
     } catch (e) {
