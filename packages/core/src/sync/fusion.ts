@@ -102,6 +102,25 @@ export function fusionarTabla<T extends FilaSincronizable>(
 }
 
 /** Cuántas filas de la fusión quedaron con lápida. */
+/**
+ * Las filas del resultado que no estaban así en `locales`: las nuevas y las que
+ * ganó la versión de afuera. Son las únicas que hay que escribir.
+ *
+ * Reescribir la tabla entera da lo mismo en la base, pero cada fila escrita
+ * avisa a las pantallas, y una tabla de setecientas filas las deja recalculando
+ * hasta que la app se nota pegada.
+ */
+export function filasCambiadas<T extends FilaSincronizable>(
+  locales: readonly T[],
+  resultado: ResultadoDeFusion<T>,
+): T[] {
+  const antes = new Map(locales.map((fila) => [fila.id, fila]));
+  return resultado.filas.filter((fila) => {
+    const previa = antes.get(fila.id);
+    return previa === undefined || !mismaEscritura(previa, fila);
+  });
+}
+
 export function contarBorradas<T extends FilaSincronizable>(filas: readonly T[]): number {
   return filas.filter((fila) => fila.deletedAt !== null).length;
 }

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dates } from '@iceberg/core';
 import { crearBaseDePrueba, type BaseDePrueba } from '../pruebas';
@@ -191,5 +192,26 @@ describe('respaldos de otra version', () => {
 
     expect(() => fusionarRespaldo(telefonoA.db, telefonoA.contexto, futuro)).toThrow();
     expect(listarMovimientos(telefonoA.db, telefonoA.contexto)).toHaveLength(1);
+  });
+});
+
+describe('fusionar solo escribe lo que cambió', () => {
+  // Cada fila escrita avisa a las pantallas. Reescribir la tabla entera por un
+  // movimiento nuevo dejaba la app pegada recalculando.
+  const escritas = (base: BaseDePrueba) =>
+    (base.db.get(sql`select total_changes() as n`) as { n: number }).n;
+
+  it('un movimiento nuevo escribe una fila, no la tabla entera', () => {
+    const cuenta = conCuenta(telefonoA);
+    gasto(telefonoA, cuenta, 'Jumbo');
+    gasto(telefonoA, cuenta, 'Copec');
+    fusionarRespaldo(telefonoB.db, telefonoB.contexto, copiar(telefonoA));
+    const antes = escritas(telefonoB);
+
+    gasto(telefonoA, cuenta, 'Feria');
+    const resultado = fusionarRespaldo(telefonoB.db, telefonoB.contexto, copiar(telefonoA));
+
+    expect(resultado.total.nuevas).toBe(1);
+    expect(escritas(telefonoB) - antes).toBe(1);
   });
 });

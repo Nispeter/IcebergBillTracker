@@ -19,7 +19,7 @@
  */
 
 import { sync } from '@iceberg/core';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { Contexto } from '../contexto';
 import {
   categorias, cuentas, instancias, lotes, miembros, movimientos, reglas, reglasCategoria,
@@ -255,13 +255,15 @@ export function fusionarRespaldo(
       }
 
       // Nada que escribir si el resultado es idéntico a lo que había.
-      if (resumen.nuevas === 0 && resumen.actualizadas === 0) continue;
-
-      base.delete(tabla).where(eq(tabla.householdId, contexto.householdId)).run();
+      // Solo lo que cambió. Reescribir la tabla entera daba lo mismo en la base,
+      // pero cada fila escrita avisa a las pantallas: con un solo movimiento
+      // nuevo eran mil cuatrocientos avisos, y la app se veía pegada.
+      const cambiadas = sync.filasCambiadas(locales, resultado) as unknown as Record<string, unknown>[];
       const TANDA = 200;
-      const filas = resultado.filas as unknown as Record<string, unknown>[];
-      for (let i = 0; i < filas.length; i += TANDA) {
-        base.insert(tabla).values(filas.slice(i, i + TANDA) as never).run();
+      for (let i = 0; i < cambiadas.length; i += TANDA) {
+        const tanda = cambiadas.slice(i, i + TANDA);
+        base.delete(tabla).where(inArray(tabla.id, tanda.map((fila) => fila.id as string))).run();
+        base.insert(tabla).values(tanda as never).run();
       }
     }
   });

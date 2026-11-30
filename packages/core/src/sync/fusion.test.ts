@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  contarBorradas, fusionarTabla, ganadora, resumirFusion, type FilaSincronizable,
+  contarBorradas, filasCambiadas, fusionarTabla, ganadora, resumirFusion, type FilaSincronizable,
 } from './fusion';
 
 interface Fila extends FilaSincronizable {
@@ -219,5 +219,22 @@ describe('resumirFusion', () => {
     expect(resumirFusion(locales, resultado)).toEqual({
       nuevas: 0, actualizadas: 0, sinCambios: 2, conflictos: 0,
     });
+  });
+});
+
+describe('filasCambiadas', () => {
+  it('solo las nuevas y las que ganó la versión de afuera', () => {
+    const locales = [fila('a', 1), fila('b', 1), fila('c', 5)];
+    const remotas = [fila('a', 1), fila('b', 3, { nombre: 'editada' }), fila('c', 2), fila('d', 1)];
+
+    const cambiadas = filasCambiadas(locales, fusionarTabla(locales, remotas));
+
+    expect(cambiadas.map((f) => f.id)).toEqual(['b', 'd']);
+  });
+
+  it('nada, si el otro lado no trae nada nuevo', () => {
+    const locales = [fila('a', 1), fila('b', 2)];
+
+    expect(filasCambiadas(locales, fusionarTabla(locales, locales))).toEqual([]);
   });
 });
